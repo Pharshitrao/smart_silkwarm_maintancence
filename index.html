@@ -1,0 +1,2830 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reshme Mitra — Smart Sericulture Monitor</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+
+  <!-- Firebase SDK (v9 compat) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+
+  <style>
+    /* ======= DESIGN TOKENS & SYSTEM ======= */
+    :root {
+      --silk-gold: #F3C06B;
+      --silk-gold-rgb: 243, 192, 107;
+      --leaf-green: #10B981;
+      --leaf-green-dark: #059669;
+      --leaf-green-rgb: 16, 185, 129;
+      --alert-red: #EF4444;
+      --alert-red-rgb: 239, 68, 68;
+      --alert-blue: #0EA5E9;
+      --alert-purple: #8B5CF6;
+      --bg-dark: #0A0E1A;
+      --bg-card: rgba(17, 24, 39, 0.75);
+      --bg-card-hover: rgba(26, 36, 56, 0.85);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-focus: rgba(243, 192, 107, 0.5);
+      --text-main: #F3F4F6;
+      --text-muted: #9CA3AF;
+      --radius-lg: 16px;
+      --radius-md: 10px;
+      --shadow-glow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+      --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg-dark);
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(243, 192, 107, 0.08) 0px, transparent 50%);
+      background-attachment: fixed;
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ======= GENERAL UTILITIES & COMPONENTS ======= */
+    h1, h2, h3, h4 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    .glass-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.75rem;
+      box-shadow: var(--shadow-glow);
+      transition: var(--transition);
+    }
+
+    .glass-card:hover {
+      border-color: rgba(255, 255, 255, 0.15);
+      box-shadow: 0 10px 40px 0 rgba(0, 0, 0, 0.5);
+    }
+
+    .gradient-text {
+      background: linear-gradient(135deg, var(--silk-gold) 0%, var(--leaf-green) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0.75rem 1.5rem;
+      border-radius: var(--radius-md);
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: var(--transition);
+      border: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--silk-gold) 0%, #D4AF37 100%);
+      color: #0A0E1A;
+      box-shadow: 0 4px 14px rgba(243, 192, 107, 0.3);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(243, 192, 107, 0.5);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.15);
+      transform: translateY(-2px);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.2);
+      color: #FCA5A5;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.35);
+      transform: translateY(-2px);
+    }
+
+    .input-field {
+      width: 100%;
+      background: rgba(17, 24, 39, 0.6);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.75rem 1rem;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.95rem;
+      transition: var(--transition);
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: var(--silk-gold);
+      box-shadow: 0 0 0 2px var(--border-focus);
+    }
+
+    /* ======= APP HEADER & NAVIGATION ======= */
+    header {
+      background: rgba(10, 14, 26, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+    }
+
+    .logo-mark {
+      width: 42px;
+      height: 42px;
+      background: linear-gradient(135deg, var(--silk-gold) 0%, var(--leaf-green) 100%);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 4px 12px rgba(243, 192, 107, 0.2);
+    }
+
+    .logo-text {
+      font-size: 20px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .logo-sub {
+      font-size: 11px;
+      color: var(--silk-gold);
+      font-weight: 500;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-top: 1px;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    .status-dot-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.03);
+      padding: 4px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4B5563;
+      transition: var(--transition);
+    }
+
+    .status-dot.online {
+      background: var(--leaf-green);
+      box-shadow: 0 0 8px var(--leaf-green);
+    }
+
+    .status-dot.offline {
+      background: var(--alert-red);
+      box-shadow: 0 0 8px var(--alert-red);
+    }
+
+    .header-user-info {
+      font-size: 13px;
+      color: var(--text-muted);
+      border-right: 1px solid var(--border);
+      padding-right: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+
+    .header-user-role {
+      font-weight: 600;
+      color: var(--silk-gold);
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 1px;
+    }
+
+    /* ======= LOGIN PORTAL ======= */
+    .login-container {
+      max-width: 480px;
+      margin: 6rem auto;
+      padding: 1.5rem;
+    }
+
+    .login-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .login-header h2 {
+      font-size: 28px;
+      margin-bottom: 0.5rem;
+    }
+
+    .login-header p {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .login-tabs {
+      display: flex;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: var(--radius-md);
+      padding: 4px;
+      border: 1px solid var(--border);
+      margin-bottom: 1.5rem;
+    }
+
+    .login-tab {
+      flex: 1;
+      text-align: center;
+      padding: 0.75rem;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: var(--transition);
+      color: var(--text-muted);
+    }
+
+    .login-tab.active {
+      background: linear-gradient(135deg, var(--silk-gold) 0%, #D4AF37 100%);
+      color: #0A0E1A;
+    }
+
+    .login-form-group {
+      margin-bottom: 1.25rem;
+    }
+
+    .login-form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 6px;
+      color: var(--text-muted);
+    }
+
+    .login-btn {
+      width: 100%;
+      margin-top: 1rem;
+    }
+
+    /* ======= MAIN DASHBOARD LAYOUT ======= */
+    main {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 2.5rem 2rem 5rem;
+    }
+
+    .page-title-section {
+      margin-bottom: 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .page-title-section h1 {
+      font-size: 32px;
+      margin-bottom: 0.25rem;
+    }
+
+    .page-title-section p {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    /* ======= FARMER SUB-PAGE NAVIGATION ======= */
+    .farmer-sub-nav {
+      display: flex;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      padding: 6px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      margin-bottom: 2.5rem;
+      overflow-x: auto;
+    }
+
+    .sub-nav-btn {
+      flex: 1;
+      min-width: 150px;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: var(--transition);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .sub-nav-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .sub-nav-btn.active {
+      background: linear-gradient(135deg, var(--silk-gold) 0%, #D4AF37 100%);
+      color: #0A0E1A;
+      box-shadow: 0 4px 12px rgba(243, 192, 107, 0.15);
+    }
+
+    /* ======= METRICS GRID ======= */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .metric-card {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .metric-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+    }
+
+    .metric-card.temperature::before {
+      background: linear-gradient(90deg, #F59E0B, var(--alert-red));
+    }
+
+    .metric-card.humidity::before {
+      background: linear-gradient(90deg, #0EA5E9, var(--alert-purple));
+    }
+
+    .metric-card.ventilation::before {
+      background: linear-gradient(90deg, var(--leaf-green), #10B981);
+    }
+
+    .metric-card.alerts::before {
+      background: linear-gradient(90deg, var(--alert-purple), #EC4899);
+    }
+
+    .metric-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 0.75rem;
+    }
+
+    .metric-main {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      margin-bottom: 0.75rem;
+    }
+
+    .metric-value {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 42px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .metric-unit {
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .metric-status {
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-ok { color: var(--leaf-green); }
+    .status-warn { color: var(--silk-gold); }
+    .status-danger { color: var(--alert-red); }
+
+    .progress-bar-wrap {
+      margin-top: 1rem;
+    }
+
+    .progress-bar-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      border-radius: 10px;
+      transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.4s;
+    }
+
+    .progress-bar-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Override switches */
+    .switch-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .switch-label-container {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .switch-title {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .switch-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .switch-toggle {
+      position: relative;
+      width: 46px;
+      height: 24px;
+    }
+
+    .switch-toggle input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: rgba(255, 255, 255, 0.1);
+      border-radius: 24px;
+      transition: var(--transition);
+      border: 1px solid var(--border);
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: var(--text-main);
+      border-radius: 50%;
+      transition: var(--transition);
+    }
+
+    input:checked + .slider {
+      background-color: var(--leaf-green);
+    }
+
+    input:checked + .slider::before {
+      transform: translateX(22px);
+    }
+
+    /* ======= ALERT BANNER ======= */
+    .alert-banner {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 1rem 1.5rem;
+      border-radius: var(--radius-lg);
+      margin-bottom: 2rem;
+      font-size: 14px;
+      font-weight: 500;
+      border: 1px solid transparent;
+      animation: slideDown 0.3s ease;
+    }
+
+    .alert-banner.show {
+      display: flex;
+    }
+
+    .alert-banner.danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: #FCA5A5;
+      border-color: rgba(239, 68, 68, 0.25);
+    }
+
+    .alert-banner.warning {
+      background: rgba(245, 158, 11, 0.15);
+      color: #FDE68A;
+      border-color: rgba(245, 158, 11, 0.25);
+    }
+
+    .alert-banner.info {
+      background: rgba(14, 165, 233, 0.15);
+      color: #BAE6FD;
+      border-color: rgba(14, 165, 233, 0.25);
+    }
+
+    /* ======= SPLIT DASHBOARD SECTION ======= */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1fr 400px;
+      gap: 2rem;
+      margin-bottom: 2.5rem;
+    }
+
+    @media (max-width: 1024px) {
+      .dashboard-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Tables general styling */
+    .table-container {
+      width: 100%;
+      overflow-x: auto;
+      margin-top: 1rem;
+    }
+
+    .dashboard-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      text-align: left;
+    }
+
+    .dashboard-table th {
+      color: var(--text-muted);
+      font-weight: 600;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .dashboard-table td {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-main);
+    }
+
+    .dashboard-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .badge-normal {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34D399;
+    }
+
+    .badge-alert {
+      background: rgba(239, 68, 68, 0.15);
+      color: #F87171;
+    }
+
+    /* ======= BATCH FORM & ACTIVE LISTS ======= */
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    /* ======= DIAGNOSIS MODULE ======= */
+    .scan-module-wrapper {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 2rem;
+      margin-top: 1rem;
+    }
+
+    @media (max-width: 900px) {
+      .scan-module-wrapper {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .upload-zone {
+      border: 2px dashed rgba(255, 255, 255, 0.15);
+      border-radius: var(--radius-lg);
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.01);
+      transition: var(--transition);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 280px;
+    }
+
+    .upload-zone:hover {
+      border-color: var(--silk-gold);
+      background: rgba(243, 192, 107, 0.02);
+    }
+
+    .upload-icon {
+      font-size: 40px;
+      margin-bottom: 1rem;
+      color: var(--silk-gold);
+    }
+
+    .upload-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .upload-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .preview-container {
+      display: none;
+      position: relative;
+      width: 100%;
+      height: 240px;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      margin-top: 1rem;
+      border: 1px solid var(--border);
+    }
+
+    .preview-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .scanner-overlay {
+      display: none;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(180deg, transparent 0%, rgba(16, 185, 129, 0.25) 50%, transparent 100%);
+      animation: scanAnimation 2s infinite linear;
+    }
+
+    @keyframes scanAnimation {
+      0% { transform: translateY(-100%); }
+      100% { transform: translateY(100%); }
+    }
+
+    .diagnosis-result-card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.75rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 280px;
+    }
+
+    .diagnosing-status {
+      display: none;
+      text-align: center;
+      padding: 2rem;
+    }
+
+    .diagnosing-spinner {
+      border: 4px solid rgba(255, 255, 255, 0.05);
+      border-top: 4px solid var(--silk-gold);
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 1rem;
+    }
+
+    .result-content {
+      display: none;
+    }
+
+    .result-content h4 {
+      font-size: 22px;
+      color: var(--silk-gold);
+      margin-bottom: 0.5rem;
+    }
+
+    .medicine-tag {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34D399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-block;
+      margin-bottom: 1.25rem;
+    }
+
+    .result-details {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 14px;
+    }
+
+    .result-details div {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      padding-bottom: 10px;
+    }
+
+    .result-details div:last-child {
+      border-bottom: none;
+    }
+
+    .result-details strong {
+      color: var(--text-muted);
+      display: block;
+      margin-bottom: 6px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* ======= LEARNING ACCORDION ======= */
+    .learn-accordion {
+      margin-top: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .accordion-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.01);
+      transition: var(--transition);
+    }
+
+    .accordion-header {
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 16px;
+      background: rgba(255, 255, 255, 0.02);
+      transition: var(--transition);
+    }
+
+    .accordion-header:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .accordion-header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .accordion-step-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--silk-gold);
+      color: #0A0E1A;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .accordion-icon {
+      font-size: 16px;
+      transition: var(--transition);
+    }
+
+    .accordion-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s cubic-bezier(0, 1, 0, 1);
+      padding: 0 1.5rem;
+      font-size: 14.5px;
+      color: var(--text-muted);
+      line-height: 1.7;
+    }
+
+    .accordion-item.active .accordion-content {
+      max-height: 1000px;
+      padding: 1.25rem 1.5rem 1.5rem;
+      transition: max-height 0.3s cubic-bezier(1, 0, 1, 0);
+    }
+
+    .accordion-item.active .accordion-icon {
+      transform: rotate(180deg);
+    }
+
+    /* ======= BILINGUAL CHATBOT WIDGET ======= */
+    .chatbot-fab {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: linear-gradient(135deg, var(--silk-gold) 0%, var(--leaf-green) 100%);
+      color: #0A0E1A;
+      border: none;
+      height: 56px;
+      padding: 0 22px;
+      border-radius: 28px;
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.3);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      z-index: 9999;
+      transition: var(--transition);
+    }
+
+    .chatbot-fab:hover {
+      transform: translateY(-4px) scale(1.03);
+      box-shadow: 0 12px 30px rgba(16, 185, 129, 0.5);
+    }
+
+    .fab-icon {
+      font-size: 20px;
+    }
+
+    .chatbot-window {
+      position: fixed;
+      bottom: 92px;
+      right: 24px;
+      width: 390px;
+      height: 500px;
+      background: var(--bg-card);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      z-index: 9999;
+      overflow: hidden;
+      animation: slideInUp 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    @keyframes slideInUp {
+      0% { opacity: 0; transform: translateY(20px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    .chat-header {
+      background: rgba(255, 255, 255, 0.04);
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .chat-header-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .chat-header-icon {
+      font-size: 22px;
+    }
+
+    .chat-status {
+      font-size: 11px;
+      color: var(--leaf-green);
+      font-weight: 500;
+    }
+
+    .chat-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lang-toggle-btn {
+      background: rgba(243, 192, 107, 0.15);
+      border: 1px solid rgba(243, 192, 107, 0.3);
+      color: var(--silk-gold);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .lang-toggle-btn:hover {
+      background: rgba(243, 192, 107, 0.3);
+    }
+
+    .chat-close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 20px;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+
+    .chat-close-btn:hover {
+      color: var(--text-main);
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .chat-bubble {
+      max-width: 80%;
+      padding: 10px 14px;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    .chat-bubble.bot {
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 12px 12px 12px 0;
+      color: var(--text-main);
+    }
+
+    .chat-bubble.user {
+      align-self: flex-end;
+      background: rgba(243, 192, 107, 0.15);
+      border: 1px solid rgba(243, 192, 107, 0.3);
+      border-radius: 12px 12px 0 12px;
+      color: #fff;
+    }
+
+    .chat-input-area {
+      padding: 1rem;
+      border-top: 1px solid var(--border);
+      background: rgba(10, 14, 26, 0.4);
+    }
+
+    .typing-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 10px;
+      align-self: flex-start;
+    }
+
+    .dot-pulse {
+      width: 6px;
+      height: 6px;
+      background: var(--text-muted);
+      border-radius: 50%;
+      animation: pulseAnim 1.2s infinite ease-in-out;
+    }
+
+    .dot-pulse:nth-child(2) { animation-delay: 0.2s; }
+    .dot-pulse:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes pulseAnim {
+      0%, 100% { transform: scale(0.6); opacity: 0.5; }
+      50% { transform: scale(1.2); opacity: 1; }
+    }
+
+    /* ======= FOOTER ======= */
+    footer {
+      text-align: center;
+      padding: 3rem 2rem;
+      color: var(--text-muted);
+      font-size: 13px;
+      border-top: 1px solid var(--border);
+      margin-top: 4rem;
+      background: rgba(10, 14, 26, 0.4);
+    }
+
+    footer strong {
+      color: var(--silk-gold);
+      font-weight: 600;
+    }
+
+    /* Animations */
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    @keyframes slideDown {
+      0% { opacity: 0; transform: translateY(-10px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 640px) {
+      header {
+        padding: 1rem;
+        flex-direction: column;
+        gap: 1rem;
+      }
+      .header-controls {
+        width: 100%;
+        justify-content: space-between;
+      }
+      main {
+        padding: 1.5rem 1rem;
+      }
+      .page-title-section {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1rem;
+      }
+      .chatbot-window {
+        width: calc(100% - 32px);
+        right: 16px;
+        left: 16px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ===== HEADER ===== -->
+  <header>
+    <a href="#" class="logo">
+      <div class="logo-mark">🪱</div>
+      <div>
+        <div class="logo-text">Reshme Mitra</div>
+        <div class="logo-sub">Smart Sericulture Monitor</div>
+      </div>
+    </a>
+    
+    <div class="header-controls" id="headerControls" style="display: none;">
+      <div class="header-user-info">
+        <span class="header-user-role" id="userRoleBadge">Farmer</span>
+        <span id="userPhoneDisplay">+91 ----------</span>
+      </div>
+      <div class="status-dot-container" id="sensorStatusContainer" style="display: none;">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">Connecting...</span>
+      </div>
+      <button class="btn btn-secondary" onclick="logout()" style="padding: 0.5rem 1rem; font-size: 0.85rem;">Sign Out</button>
+    </div>
+  </header>
+
+  <!-- ===== LOGIN PORTAL VIEW ===== -->
+  <div class="login-container" id="loginView">
+    <div class="glass-card">
+      <div class="login-header">
+        <h2 class="gradient-text">Portal Access</h2>
+        <p>Select your dashboard credential to proceed</p>
+      </div>
+
+      <div class="login-tabs">
+        <div class="login-tab active" id="tabFarmer" onclick="switchLoginTab('farmer')">Farmer Portal</div>
+        <div class="login-tab" id="tabBuyer" onclick="switchLoginTab('buyer')">Buyer Portal</div>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="login-form-group">
+          <label for="phoneInput">Mobile Phone Number</label>
+          <input type="tel" id="phoneInput" class="input-field" placeholder="Enter 10-digit number" required 
+                 pattern="[6-9][0-9]{9}" title="Please enter a valid 10-digit Indian mobile number starting with 6-9">
+        </div>
+        
+        <div class="login-form-group">
+          <label for="passInput">Secret Key PIN (Credential Verification)</label>
+          <input type="password" id="passInput" class="input-field" placeholder="Enter secret PIN (default: 1234)" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary login-btn">Secure Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== MAIN CONTENT VIEWS CONTAINER ===== -->
+  <main id="appContent" style="display: none;">
+    
+    <!-- ========================================== -->
+    <!--  FARMER DASHBOARD VIEW                     -->
+    <!-- ========================================== -->
+    <div id="farmerView" style="display: none;">
+      
+      <div class="page-title-section">
+        <div>
+          <h1>Silkworm Chamber Dashboard</h1>
+          <p>Live ESP32 telemetry nodes — auto updates every 5 seconds</p>
+        </div>
+        <div>
+          <span class="status-dot-container" style="font-family: 'Space Grotesk', sans-serif;" id="clockBadge">--:--:--</span>
+        </div>
+      </div>
+
+      <!-- Farmer Sub-navigation menu for separate sub-pages -->
+      <div class="farmer-sub-nav">
+        <button class="sub-nav-btn active" id="subNavMonitor" onclick="switchFarmerTab('monitor')">📊 Chamber Monitor</button>
+        <button class="sub-nav-btn" id="subNavDiagnosis" onclick="switchFarmerTab('diagnosis')">🔬 Disease Diagnosis</button>
+        <button class="sub-nav-btn" id="subNavPrices" onclick="switchFarmerTab('prices')">💰 Cocoon Market Prices</button>
+        <button class="sub-nav-btn" id="subNavLearning" onclick="switchFarmerTab('learning')">📖 Sericulture Academy</button>
+      </div>
+
+      <!-- Farmer Alert Banner -->
+      <div class="alert-banner" id="alertBanner">
+        <span style="font-size: 20px;" id="alertIcon">⚠️</span>
+        <span id="alertMsg">No warnings detected in the chamber.</span>
+      </div>
+
+      <!-- SUB-PAGE 1: CHAMBER MONITOR -->
+      <div id="farmerTabMonitor">
+        <!-- Metrics Grid -->
+        <div class="metrics-grid">
+          <!-- Temperature Card -->
+          <div class="metric-card glass-card temperature">
+            <div class="metric-label-row">
+              <span>🌡️ Temperature</span>
+            </div>
+            <div class="metric-main">
+              <span class="metric-value" id="tempVal">--</span>
+              <span class="metric-unit">°C</span>
+            </div>
+            <div class="metric-status" id="tempStatus">
+              <span class="status-warn">Waiting for ESP32...</span>
+            </div>
+            <div class="progress-bar-wrap">
+              <div class="progress-bar-track">
+                <div class="progress-bar-fill" id="tempBar" style="width: 0%;"></div>
+              </div>
+              <div class="progress-bar-labels">
+                <span>0°C</span>
+                <span>Ideal: 20–28°C</span>
+                <span>40°C</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Humidity Card -->
+          <div class="metric-card glass-card humidity">
+            <div class="metric-label-row">
+              <span>💧 Humidity</span>
+            </div>
+            <div class="metric-main">
+              <span class="metric-value" id="humVal">--</span>
+              <span class="metric-unit">%</span>
+            </div>
+            <div class="metric-status" id="humStatus">
+              <span class="status-warn">Waiting for ESP32...</span>
+            </div>
+            <div class="progress-bar-wrap">
+              <div class="progress-bar-track">
+                <div class="progress-bar-fill" id="humBar" style="width: 0%;"></div>
+              </div>
+              <div class="progress-bar-labels">
+                <span>0%</span>
+                <span>Ideal: 65–85%</span>
+                <span>100%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Motor Controls -->
+          <div class="metric-card glass-card ventilation">
+            <div class="metric-label-row">
+              <span>⚙️ Ventilation System</span>
+              <span class="badge badge-normal" id="motorVal">OFF</span>
+            </div>
+            <div class="metric-status" id="motorStatus" style="margin-top: 8px;">
+              <span style="color: var(--text-muted);">Status: Standby</span>
+            </div>
+            
+            <div class="switch-group">
+              <div class="switch-row">
+                <div class="switch-label-container">
+                  <span class="switch-title">Ventilation Fan Override</span>
+                  <span class="switch-desc">Forced air extraction switch</span>
+                </div>
+                <label class="switch-toggle">
+                  <input type="checkbox" id="motorToggle" onchange="toggleMotor(this)">
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <div class="switch-row">
+                <div class="switch-label-container">
+                  <span class="switch-title">Buzzer Warnings</span>
+                  <span class="switch-desc">Audible alarms on critical limits</span>
+                </div>
+                <label class="switch-toggle">
+                  <input type="checkbox" id="buzzerToggle" checked onchange="toggleBuzzer(this)">
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Alert Summary -->
+          <div class="metric-card glass-card alerts">
+            <div class="metric-label-row">
+              <span>🔔 Warning Counts</span>
+            </div>
+            <div class="metric-main">
+              <span class="metric-value" id="alertCount" style="color: var(--alert-purple);">0</span>
+            </div>
+            <div class="metric-status">
+              <span style="color: var(--text-muted);">Last alert:</span>
+              <span id="lastAlertTime" style="color: var(--text-main); font-weight: 600;">None</span>
+            </div>
+            <div class="switch-group" style="border-top: 1px solid var(--border); margin-top: 1rem; padding-top: 0.5rem;">
+              <div class="switch-row">
+                <div class="switch-label-container">
+                  <span class="switch-title">Email Notification Alerts</span>
+                  <span class="switch-desc">Instant alerts to owner mail</span>
+                </div>
+                <label class="switch-toggle">
+                  <input type="checkbox" id="emailToggle" onchange="toggleEmail(this)">
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live charts and history -->
+        <div class="dashboard-grid">
+          <!-- SVG Temp Chart -->
+          <div class="glass-card">
+            <h3 style="margin-bottom: 1.25rem; display: flex; align-items: center; gap: 8px;">
+              <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--silk-gold);"></span>
+              Chamber Temperature History (Last 20 Readings)
+            </h3>
+            <div style="position: relative; height: 220px; width: 100%;">
+              <svg style="width: 100%; height: 100%;" id="tempChart" viewBox="0 0 600 180" preserveAspectRatio="none">
+                <!-- Grid lines -->
+                <line x1="0" y1="30" x2="600" y2="30" stroke="rgba(255,255,255,0.04)" stroke-width="1" />
+                <line x1="0" y1="70" x2="600" y2="70" stroke="rgba(255,255,255,0.04)" stroke-width="1" />
+                <line x1="0" y1="110" x2="600" y2="110" stroke="rgba(255,255,255,0.04)" stroke-width="1" />
+                <line x1="0" y1="150" x2="600" y2="150" stroke="rgba(255,255,255,0.04)" stroke-width="1" />
+                
+                <!-- Ideal zone shading -->
+                <rect x="0" y="45" width="600" height="60" fill="rgba(16, 185, 129, 0.04)" />
+                
+                <text x="6" y="25" font-size="9" fill="var(--text-muted)">40°C</text>
+                <text x="6" y="42" font-size="9" fill="var(--leaf-green)">28°C (Ideal Max)</text>
+                <text x="6" y="108" font-size="9" fill="var(--leaf-green)">20°C (Ideal Min)</text>
+                <text x="6" y="168" font-size="9" fill="var(--text-muted)">10°C</text>
+                
+                <!-- Lines generated dynamically -->
+                <polyline id="chartLine" fill="none" stroke="var(--silk-gold)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="" />
+                <polyline id="chartFill" fill="rgba(243, 192, 107, 0.05)" stroke="none" points="" />
+                <g id="chartDots"></g>
+                <text x="590" y="78" font-size="9" fill="var(--leaf-green)" text-anchor="end" font-weight="600">IDEAL ZONE</text>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Recent Logs Table -->
+          <div class="glass-card">
+            <h3 style="margin-bottom: 1.25rem; display: flex; align-items: center; gap: 8px;">
+              <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--leaf-green);"></span>
+              Live Readings Feed
+            </h3>
+            <div class="table-container" style="max-height: 220px; overflow-y: auto;">
+              <table class="dashboard-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Temp</th>
+                    <th>Humid</th>
+                    <th>Alert</th>
+                  </tr>
+                </thead>
+                <tbody id="historyBody">
+                  <tr>
+                    <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 2rem;">Awaiting ESP32 hardware connection...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Silk Farming Batches Setup -->
+        <div class="glass-card">
+          <h3 style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 10px;">
+            <span>🐛</span> Silk Farming Batches Log
+          </h3>
+          
+          <form id="batchForm" onsubmit="handleNewBatch(event)">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="numSilkworm">Number of Silkworms (DFLs)</label>
+                <input type="number" id="numSilkworm" class="input-field" placeholder="e.g. 250" required min="1">
+              </div>
+              <div class="form-group">
+                <label for="cocoonTypeSelect">Expected Cocoon Type</label>
+                <select id="cocoonTypeSelect" class="input-field" required>
+                  <option value="Bivoltine (CSR2)">Bivoltine (CSR2 White)</option>
+                  <option value="Multivoltine">Multivoltine (Cross Breed Gold)</option>
+                  <option value="Double Cocoon">Double Cocoon (Heavy Reel)</option>
+                  <option value="Tasar Silk">Tasar Cocoon (Wild Craft)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="hatchDate">Hatch/Start Date</label>
+                <input type="date" id="hatchDate" class="input-field" required>
+              </div>
+              <div class="form-group">
+                <label for="harvestDate">Expected Harvest Date</label>
+                <input type="date" id="harvestDate" class="input-field" required>
+              </div>
+            </div>
+            <div style="text-align: right;">
+              <button type="submit" class="btn btn-primary">🚀 Log Active Rearing Batch</button>
+            </div>
+          </form>
+
+          <div class="table-container" style="margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1rem;">
+            <h4 style="margin-bottom: 1rem; color: var(--silk-gold);">Active Farm Batches</h4>
+            <table class="dashboard-table">
+              <thead>
+                <tr>
+                  <th>Batch ID</th>
+                  <th>DFL Size (Qty)</th>
+                  <th>Cocoon Type</th>
+                  <th>Hatch Date</th>
+                  <th>Expected Harvest</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="batchesTableBody">
+                <tr>
+                  <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">No batches logged yet. Fill out the form above to add one.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-PAGE 2: DISEASE DIAGNOSIS -->
+      <div id="farmerTabDiagnosis" style="display: none;">
+        <div class="glass-card">
+          <h3 style="margin-bottom: 0.5rem; display: flex; align-items: center; gap: 8px;">
+            <span>🔬</span> AI Silkworm Disease Diagnosis Scanner
+          </h3>
+          <p style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 1.5rem;">
+            Upload a high-resolution photograph of an infected silkworm to evaluate symptoms and instantly prescribe medical treatments.
+          </p>
+
+          <!-- Test Simulator Picker (Helper for evaluation) -->
+          <div class="form-group" style="margin-bottom: 1.5rem; padding: 12px; background: rgba(255,255,255,0.02); border-radius: var(--radius-md); border: 1px solid var(--border); max-width: 500px;">
+            <label for="diseaseSimulator" style="font-size: 11px; text-transform: uppercase; color: var(--silk-gold); font-weight: 600; display: block; margin-bottom: 6px;">🔬 Diagnostic Test Simulator</label>
+            <select id="diseaseSimulator" class="input-field" style="padding: 0.5rem 0.75rem; font-size: 0.85rem;">
+              <option value="random">Random Disease Prediction</option>
+              <option value="grasserie">Simulate: Grasserie (Swollen segments / ಹಾಲಿನ ರೋಗ)</option>
+              <option value="flacherie">Simulate: Flacherie (Flaccid body / ಮೃದು ರೋಗ)</option>
+              <option value="pebrine">Simulate: Pebrine (Black spots / ಚುಕ್ಕೆ ರೋಗ)</option>
+              <option value="muscardine">Simulate: Muscardine (Chalky body / ಸುಣ್ಣದ ಕಟ್ಟು)</option>
+            </select>
+          </div>
+
+          <div class="scan-module-wrapper">
+            <div>
+              <div class="upload-zone" onclick="document.getElementById('diseaseImageInput').click()">
+                <div class="upload-icon">📷</div>
+                <div class="upload-title">Drop or Browse Image</div>
+                <div class="upload-desc">Supports JPG, PNG (Max 5MB)</div>
+                <input type="file" id="diseaseImageInput" style="display: none;" accept="image/*" onchange="processDiseaseUpload(this)">
+                
+                <div class="preview-container" id="imagePreviewContainer">
+                  <img src="" id="diseaseImagePreview" class="preview-img" alt="Uploaded silkworm">
+                  <div class="scanner-overlay" id="scannerOverlay"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="diagnosis-result-card">
+              <!-- Loading View -->
+              <div class="diagnosing-status" id="diagnosingStatus">
+                <div class="diagnosing-spinner"></div>
+                <h4 style="font-size: 16px; color: var(--text-main);">AI Scanning Pixels...</h4>
+                <p style="font-size: 12px; color: var(--text-muted); margin-top: 6px;" id="diagnosingStep">Processing textures...</p>
+              </div>
+
+              <!-- Output View -->
+              <div class="result-content" id="diagnosisResult">
+                <h4 id="detectedDisease">Grasserie Infection</h4>
+                <span class="medicine-tag" id="prescribedMedicine">Sanitech Dusting Powder</span>
+                
+                <div class="result-details">
+                  <div>
+                    <strong>Description & Symptoms</strong>
+                    <span id="diseaseSymptoms">Segments are swollen like beads. Skin becomes thin, milky white fluid oozes out on rupture. Worms become restless.</span>
+                  </div>
+                  <div>
+                    <strong>Application & Cure Instructions</strong>
+                    <span id="diseaseCure">Apply Sanitech or Ankush powder on worms after bed cleaning. Maintain proper dry ventilations. Dust lime powder weekly.</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Idle placeholder -->
+              <div id="resultPlaceholder" style="text-align: center; color: var(--text-muted); font-size: 14px; padding: 2rem;">
+                <p>🔍 Awaiting upload... Select an image of your silkworms to trigger the diagnosis scan.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-PAGE 3: COCOON MARKET PRICES -->
+      <div id="farmerTabPrices" style="display: none;">
+        <div class="glass-card">
+          <h3 style="margin-bottom: 0.5rem; display: flex; align-items: center; gap: 8px;">
+            <span>💰</span> Cocoon Market Rate Checker
+          </h3>
+          <p style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 1.5rem;">
+            Real-time average bidding rates of reelable silk cocoons across Karnataka district and taluk markets.
+          </p>
+
+          <div style="margin-bottom: 1.5rem; max-width: 500px;">
+            <input type="text" id="marketSearch" class="input-field" placeholder="🔍 Search by District, Taluk, or Type..." onkeyup="filterMarketRates()">
+          </div>
+
+          <div class="table-container">
+            <table class="dashboard-table">
+              <thead>
+                <tr>
+                  <th>District</th>
+                  <th>Taluk / Market Location</th>
+                  <th>Cocoon Type</th>
+                  <th>Current Bidding Rate / Kg</th>
+                </tr>
+              </thead>
+              <tbody id="marketRatesBody">
+                <!-- Data populated dynamically in JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-PAGE 4: SERICULTURE ACADEMY -->
+      <div id="farmerTabLearning" style="display: none;">
+        <div class="glass-card">
+          <h3 style="margin-bottom: 0.5rem; display: flex; align-items: center; gap: 8px;">
+            <span>📖</span> Sericulture Cultivation Learning Steps
+          </h3>
+          <p style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 1.5rem;">
+            Explore the standardized steps of mulberry silkworm cultivation from leaf feeding routines to harvesting and sales.
+          </p>
+
+          <div class="learn-accordion">
+            <!-- Step 1 -->
+            <div class="accordion-item" onclick="toggleAccordion(this)">
+              <div class="accordion-header">
+                <div class="accordion-header-left">
+                  <div class="accordion-step-num">1</div>
+                  <span>Mulberry Cultivation & Leaf Selection</span>
+                </div>
+                <div class="accordion-icon">▼</div>
+              </div>
+              <div class="accordion-content">
+                Mulberry leaves are the sole food source of silkworms. Cultivate high-yield varieties (like V1 or S36) with organic manure and regular irrigation.
+                <br><br>
+                <strong>Best Practices:</strong>
+                <ul>
+                  <li>Feed tender leaves (top 3-4 leaves) to young worms (Chawki stage).</li>
+                  <li>Feed mature, nutrient-dense leaves to late-age worms (4th and 5th instars).</li>
+                  <li>Avoid feeding wet, soiled, or diseased mulberry leaves as it directly spreads flacherie.</li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Step 2 -->
+            <div class="accordion-item" onclick="toggleAccordion(this)">
+              <div class="accordion-header">
+                <div class="accordion-header-left">
+                  <div class="accordion-step-num">2</div>
+                  <span>Disinfection & Hatching Setup</span>
+                </div>
+                <div class="accordion-icon">▼</div>
+              </div>
+              <div class="accordion-content">
+                Sterility is critical to protect silkworms from environmental pathogens.
+                <br><br>
+                <strong>Rearing Chamber Sanitation:</strong>
+                <ul>
+                  <li>Wash rearing trays, stands, and tools in a 2% formalin solution or chlorine dioxide compound before commencing the batch.</li>
+                  <li>Ensure uniform temperature around 25°C and relative humidity around 80% to hatch Disease Free Layings (DFLs) evenly.</li>
+                  <li>Cover newly hatched larvae with paraffin paper and feed finely chopped mulberry leaves.</li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Step 3 -->
+            <div class="accordion-item" onclick="toggleAccordion(this)">
+              <div class="accordion-header">
+                <div class="accordion-header-left">
+                  <div class="accordion-step-num">3</div>
+                  <span>Rearing & Feeding Schedule (Instar Stages)</span>
+                </div>
+                <div class="accordion-icon">▼</div>
+              </div>
+              <div class="accordion-content">
+                Silkworms pass through 5 instars (stages) divided by 4 molting cycles where they cast off their skin.
+                <br><br>
+                <strong>Care Schedule:</strong>
+                <ul>
+                  <li><strong>Instars 1 to 3 (Chawki):</strong> Keep temperatures high (27-28°C) and humidity at 80-85%. Feed chopped leaves 3 times daily.</li>
+                  <li><strong>Instars 4 to 5 (Late Age):</strong> Reduce temperature slightly (24-26°C) and humidity to 70%. These worms grow rapidly and consume 90% of their total feed. Clean beds daily to remove droppings and stale leaves.</li>
+                  <li><strong>Molting:</strong> During molts (when worms stop moving and raise their heads), do not feed or disrupt them. Maintain dry conditions.</li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Step 4 -->
+            <div class="accordion-item" onclick="toggleAccordion(this)">
+              <div class="accordion-header">
+                <div class="accordion-header-left">
+                  <div class="accordion-step-num">4</div>
+                  <span>Spinning, Mounting & Cocooning</span>
+                </div>
+                <div class="accordion-icon">▼</div>
+              </div>
+              <div class="accordion-content">
+                At the end of the 5th instar, silkworms turn translucent and stop feeding, indicating they are ready to spin cocoons.
+                <br><br>
+                <strong>Mounting Management:</strong>
+                <ul>
+                  <li>Transfer mature worms onto Mountages (Chandrika or plastic rotary frames).</li>
+                  <li>Keep mounting density low (approx 50 worms per square foot) to prevent double cocoons.</li>
+                  <li>Ensure relative humidity of 60-65% during spinning for high-quality silk filament formation. Adequate ventilation removes excess moisture expired by spinning worms.</li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Step 5 -->
+            <div class="accordion-item" onclick="toggleAccordion(this)">
+              <div class="accordion-header">
+                <div class="accordion-header-left">
+                  <div class="accordion-step-num">5</div>
+                  <span>Harvesting, Sorting & Market Sale</span>
+                </div>
+                <div class="accordion-icon">▼</div>
+              </div>
+              <div class="accordion-content">
+                Harvest the cocoons on the 5th or 6th day of spinning, before the pupae transform into moths.
+                <br><br>
+                <strong>Post-Harvest Procedures:</strong>
+                <ul>
+                  <li>Remove loose silk floss from cocoon surfaces.</li>
+                  <li>De-floss and sort cocoons. Separate defective ones (double, melted, crushed, stained cocoons) from high-grade reelable cocoons.</li>
+                  <li>Pack sorted cocoons in aerated plastic crates and transport them to the nearest market (e.g. Ramanagara Market) for open bidding and auctioning.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ========================================== -->
+    <!--  BUYER'S DASHBOARD VIEW                    -->
+    <!-- ========================================== -->
+    <div id="buyerView" style="display: none;">
+      
+      <div class="page-title-section">
+        <div>
+          <h1>Cocoon Sourcing Marketplace</h1>
+          <p>Real-time bids, cocoon rates, and active harvesting farms</p>
+        </div>
+        <div>
+          <span class="status-dot-container" style="font-family: 'Space Grotesk', sans-serif;" id="buyerClock">--:--:--</span>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <!-- Cocoon Catalog & Price Index -->
+        <div class="glass-card">
+          <h3 style="margin-bottom: 0.5rem; display: flex; align-items: center; gap: 8px;">
+            <span>🏷️</span> Cocoon Variety Rate Index
+          </h3>
+          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 1.5rem;">
+            Average current trade rates for different varieties of cocoons in South India
+          </p>
+
+          <table class="dashboard-table">
+            <thead>
+              <tr>
+                <th>Variety Code</th>
+                <th>Cocoon Type Description</th>
+                <th>Shell Ratio (%)</th>
+                <th>Standard Rate</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>CSR2</strong></td>
+                <td>Bivoltine White (High reelability, premium)</td>
+                <td>20% - 22%</td>
+                <td style="color: var(--leaf-green); font-weight: 700;">₹ 620 - 750 / kg</td>
+              </tr>
+              <tr>
+                <td><strong>CB Gold</strong></td>
+                <td>Cross-Breed Multivoltine (Sturdy, yellow)</td>
+                <td>16% - 18%</td>
+                <td style="color: var(--leaf-green); font-weight: 700;">₹ 500 - 610 / kg</td>
+              </tr>
+              <tr>
+                <td><strong>Double</strong></td>
+                <td>Entangled dual pupae cocoons (For Dupion silk)</td>
+                <td>N/A</td>
+                <td style="color: var(--leaf-green); font-weight: 700;">₹ 320 - 400 / kg</td>
+              </tr>
+              <tr>
+                <td><strong>Tasar</strong></td>
+                <td>Coarse wild silkworm oak cocoon</td>
+                <td>12% - 14%</td>
+                <td style="color: var(--leaf-green); font-weight: 700;">₹ 450 - 520 / kg</td>
+              </tr>
+            </tbody>
+          </table>
+          
+          <div style="margin-top: 1.5rem; padding: 12px; background: rgba(243, 192, 107, 0.05); border-radius: var(--radius-md); border: 1px solid rgba(243, 192, 107, 0.15); font-size: 12px; line-height: 1.6;">
+            <strong>📌 Sourcing Tip:</strong> Bivoltine CSR2 cocoons provide continuous, high-grade mulberry silk filaments ideal for high-speed automatic reeling machines. Check the batches table on the right to place sourcing requests with farmers.
+          </div>
+        </div>
+
+        <!-- Marketplace listings -->
+        <div class="glass-card">
+          <h3 style="margin-bottom: 0.5rem; display: flex; align-items: center; gap: 8px;">
+            <span>📢</span> Available Cocoon Batches
+          </h3>
+          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 1.5rem;">
+            Batches raised by registered farmers. Contact farmers directly to secure deals.
+          </p>
+
+          <div style="margin-bottom: 1rem;">
+            <input type="text" id="marketplaceSearch" class="input-field" placeholder="🔍 Search cocoon type or harvest date..." onkeyup="filterMarketplace()">
+          </div>
+
+          <div class="table-container" style="max-height: 380px; overflow-y: auto;">
+            <table class="dashboard-table">
+              <thead>
+                <tr>
+                  <th>Cocoon Type</th>
+                  <th>Quantity (DFL)</th>
+                  <th>Harvest Date</th>
+                  <th>Farmer Mobile</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="marketplaceBody">
+                <tr>
+                  <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">No cocoon batches currently offered. Check back shortly.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick buyer resources -->
+      <div class="glass-card">
+        <h3 style="margin-bottom: 1rem;">💼 Buyer Sourcing Rules & Guidelines</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; font-size: 13px; color: var(--text-muted); line-height: 1.6;">
+          <div style="border-left: 3px solid var(--silk-gold); padding-left: 12px;">
+            <strong style="color: var(--text-main); display: block; margin-bottom: 4px;">1. Verification of Quality</strong>
+            Buyers should coordinate with farmers to check average cocoon shell ratio and check cocoon filament health before bidding or finalizing rates.
+          </div>
+          <div style="border-left: 3px solid var(--leaf-green); padding-left: 12px;">
+            <strong style="color: var(--text-main); display: block; margin-bottom: 4px;">2. Direct Procurement Payments</strong>
+            All transactions are conducted directly between buyers and farmers. Ensure swift payments at the time of weighing to maintain good supply relations.
+          </div>
+          <div style="border-left: 3px solid var(--alert-purple); padding-left: 12px;">
+            <strong style="color: var(--text-main); display: block; margin-bottom: 4px;">3. Logistical Arrangements</strong>
+            Transportation from the rearing chamber or auction floor should be finalized beforehand to prevent pupal moths from chewing through cocoons in transit.
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- ===== BILINGUAL CHATBOT FLOATING PANEL ===== -->
+  <button class="chatbot-fab" id="chatbotFab" onclick="toggleChatbot()">
+    <span class="fab-icon">💬</span>
+    <span class="fab-text" id="fabBtnText">Assist / ಸಹಾಯ</span>
+  </button>
+
+  <div class="chatbot-window" id="chatbotWindow" style="display: none;">
+    <div class="chat-header">
+      <div class="chat-header-title">
+        <span class="chat-header-icon">🤖</span>
+        <div>
+          <div id="botTitle" style="font-weight: 700; font-size: 14px;">Reshme Mitra AI</div>
+          <div id="botStatus" class="chat-status">Online • ರೇಷ್ಮೆ ಸಹಾಯಕಿ</div>
+        </div>
+      </div>
+      <div class="chat-header-actions">
+        <button class="lang-toggle-btn" id="chatLangBtn" onclick="toggleChatLanguage()">🌐 EN | ಕನ್ನಡ</button>
+        <button class="chat-close-btn" onclick="toggleChatbot()">×</button>
+      </div>
+    </div>
+    
+    <div class="chat-messages" id="chatMessages">
+      <!-- Chat bubbles populated dynamically -->
+    </div>
+    
+    <div class="chat-input-area">
+      <form id="chatForm" onsubmit="sendChatMessage(event)" style="display: flex; gap: 8px;">
+        <input type="text" id="chatInput" class="input-field" placeholder="Ask a question..." autocomplete="off">
+        <button type="submit" class="btn btn-primary" id="chatSendBtn" style="padding: 0 1.25rem; font-size: 0.9rem;">Send</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== FOOTER ===== -->
+  <footer>
+    <strong>Reshme Mitra</strong> — Empowering Sericulture for Smarter Silk Supply Chain<br />
+    <span style="margin-top:6px; display:block; opacity: 0.6;">Integrated with ESP32 Nodes · Firebase Realtime Database · Team Sahastrix</span>
+  </footer>
+
+  <!-- ===== SCRIPTS ===== -->
+  <script>
+    // ========================================
+    //  FIREBASE CONFIGURATION
+    // ========================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyDbwihlyGuaEiSUz3OMMtV-w5vTE5tHNGY",
+      authDomain: "silkfarmer-63af5.firebaseapp.com",
+      databaseURL: "https://silkfarmer-63af5-default-rtdb.firebaseio.com",
+      projectId: "silkfarmer-63af5",
+      storageBucket: "silkfarmer-63af5.firebasestorage.app",
+      messagingSenderId: "258651345811",
+      appId: "G-X0MJHD8MWE"
+    };
+
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // ========================================
+    //  GLOBAL STATE
+    // ========================================
+    let currentUser = null; // { phone: '', role: 'farmer'|'buyer' }
+    let tempHistory = [];
+    const MAX_HISTORY = 20;
+
+    // Chatbot state
+    let chatLang = 'en'; // 'en' or 'kn'
+    let isChatOpen = false;
+
+    // Static Market Prices for Karnataka
+    const marketRatesData = [
+      { district: "Ramanagara", taluk: "Ramanagara Market", type: "Bivoltine White (CSR2)", rate: "₹ 680 - ₹ 780" },
+      { district: "Ramanagara", taluk: "Channapatna", type: "CB Gold (Cross Breed)", rate: "₹ 510 - ₹ 590" },
+      { district: "Ramanagara", taluk: "Kanakapura", type: "Bivoltine White (CSR2)", rate: "₹ 650 - ₹ 730" },
+      { district: "Kolar", taluk: "Kolar Town Market", type: "Bivoltine White (CSR2)", rate: "₹ 670 - ₹ 760" },
+      { district: "Kolar", taluk: "Sidlaghatta", type: "Bivoltine (CB Gold Blend)", rate: "₹ 630 - ₹ 710" },
+      { district: "Mandya", taluk: "Mandya Market", type: "CB Gold (Cross Breed)", rate: "₹ 480 - ₹ 570" },
+      { district: "Mandya", taluk: "Maddur", type: "Double Cocoon", rate: "₹ 340 - ₹ 390" },
+      { district: "Chikkaballapura", taluk: "Chintamani", type: "Bivoltine White (CSR2)", rate: "₹ 660 - ₹ 740" },
+      { district: "Tumakuru", taluk: "Kunigal", type: "CB Gold (Cross Breed)", rate: "₹ 490 - ₹ 580" },
+      { district: "Mysuru", taluk: "T. Narasipura", type: "Bivoltine White (CSR2)", rate: "₹ 640 - ₹ 720" }
+    ];
+
+    // Seeded database of diseases for AI scanner
+    const diseaseDatabase = {
+      grasserie: {
+        name: "Grasserie (Nuclear Polyhedrosis Virus)",
+        medicine: "Sanitech Dusting Powder + Lime Powder",
+        symptoms: "Body segments become swollen like beads. Skin becomes extremely thin and fragile. Milky white hemolymph (fluid) oozes out easily. Infected worms crawl to the tray margins and hang upside down.",
+        cure: "Dust Sanitech or Ankush powder on the silkworms after bed cleaning. Spread slaked lime powder weekly to keep the bed dry. Isolate and safely burn infected larvae to prevent viral outbreak."
+      },
+      flacherie: {
+        name: "Flacherie (Bacterial & Viral infection)",
+        medicine: "Vijetha Bed Disinfectant + Clean Air Ventilation",
+        symptoms: "Worms become soft, flaccid, and lethargic. Growth is severely stunted. The larvae display black, necrotic lesions on the skin, vomit digestive juices, and emit a foul acidic odor.",
+        cure: "Ensure strict temperature controls (25°C). Avoid feeding wet or muddy mulberry leaves. Apply Vijetha bed disinfectant powder weekly. Maintain high ventilation rates using exhaust fans."
+      },
+      pebrine: {
+        name: "Pebrine (Nosema bombycis Parasite)",
+        medicine: "Decol Disinfectant Spray + Rigorous Seed Sorting",
+        symptoms: "Worms show uneven sizes within the same tray. Black, pepper-like spots appear on the skin. Larvae fail to spin cocoons properly and die inside the cocoon shell.",
+        cure: "Spray 2% formalin or Decol disinfectant in the rearing house before starting a batch. Source only certified Disease Free Layings (DFLs) from government grainages. Immediately destroy uneven batches."
+      },
+      muscardine: {
+        name: "White Muscardine (Beauveria bassiana Fungus)",
+        medicine: "Reshme Sanjeevini Fungicide Powder",
+        symptoms: "The body of the silkworm becomes hard, stiff, and completely calcified (mummified). Within 24 hours of death, a white chalky fungal mycelium grows over the body.",
+        cure: "Dust Reshme Sanjeevini or Captan powder on the rearing bed. Keep humidity levels strictly below 70% in late stages. Clean the trays daily and disinfect them after crop completion."
+      }
+    };
+
+    // ========================================
+    //  INIT & SESSION RESTORE
+    // ========================================
+    document.addEventListener("DOMContentLoaded", () => {
+      // Check if user session exists in localStorage
+      const storedUser = localStorage.getItem("reshme_mitra_user");
+      if (storedUser) {
+        currentUser = JSON.parse(storedUser);
+        loadDashboard(currentUser.role, currentUser.phone);
+      } else {
+        showLogin();
+      }
+
+      // Populate static market price table
+      populateMarketRates();
+      // Start clocks
+      setInterval(updateClocks, 1000);
+      updateClocks();
+
+      // Initialize Chatbot welcome screen
+      resetChatbotHistory();
+    });
+
+    // ========================================
+    //  LOGIN LOGIC
+    // ========================================
+    let currentLoginRole = 'farmer'; // default
+
+    function switchLoginTab(role) {
+      currentLoginRole = role;
+      document.getElementById('tabFarmer').className = 'login-tab ' + (role === 'farmer' ? 'active' : '');
+      document.getElementById('tabBuyer').className = 'login-tab ' + (role === 'buyer' ? 'active' : '');
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const phoneVal = document.getElementById('phoneInput').value.trim();
+      const pinVal = document.getElementById('passInput').value.trim();
+
+      // Basic PIN validation (e.g. 1234 or simple verify)
+      if (pinVal === "") {
+        alert("Please enter your Secret Key PIN");
+        return;
+      }
+
+      currentUser = { phone: phoneVal, role: currentLoginRole };
+      localStorage.setItem("reshme_mitra_user", JSON.stringify(currentUser));
+      
+      // Clear login inputs
+      document.getElementById('phoneInput').value = "";
+      document.getElementById('passInput').value = "";
+
+      loadDashboard(currentUser.role, currentUser.phone);
+    }
+
+    function showLogin() {
+      document.getElementById('loginView').style.display = 'block';
+      document.getElementById('appContent').style.display = 'none';
+      document.getElementById('headerControls').style.display = 'none';
+      document.getElementById('sensorStatusContainer').style.display = 'none';
+    }
+
+    function logout() {
+      currentUser = null;
+      localStorage.removeItem("reshme_mitra_user");
+      showLogin();
+    }
+
+    // ========================================
+    //  LOAD DASHBOARDS
+    // ========================================
+    function loadDashboard(role, phone) {
+      document.getElementById('loginView').style.display = 'none';
+      document.getElementById('appContent').style.display = 'block';
+      document.getElementById('headerControls').style.display = 'flex';
+      
+      // Update header details
+      document.getElementById('userRoleBadge').textContent = role === 'farmer' ? 'Farmer Portal' : 'Buyer Portal';
+      document.getElementById('userRoleBadge').className = 'header-user-role ' + (role === 'farmer' ? '' : 'buyer-role-color');
+      document.getElementById('userPhoneDisplay').textContent = "+91 " + phone;
+
+      if (role === 'farmer') {
+        document.getElementById('farmerView').style.display = 'block';
+        document.getElementById('buyerView').style.display = 'none';
+        document.getElementById('sensorStatusContainer').style.display = 'flex';
+        // Initialize Firebase listeners
+        initializeFirebaseListeners();
+        // Load farmer batches
+        loadFarmerBatches();
+        // Switch to default first tab
+        switchFarmerTab('monitor');
+      } else {
+        document.getElementById('farmerView').style.display = 'none';
+        document.getElementById('buyerView').style.display = 'block';
+        document.getElementById('sensorStatusContainer').style.display = 'none';
+        // Load buyer view (which reads all batches from localStorage to display to the buyer)
+        loadBuyerView();
+      }
+    }
+
+    // ========================================
+    //  SUB-PAGE STATE SWITCHER (FARMER)
+    // ========================================
+    function switchFarmerTab(tabId) {
+      // Hide all tabs
+      document.getElementById('farmerTabMonitor').style.display = 'none';
+      document.getElementById('farmerTabDiagnosis').style.display = 'none';
+      document.getElementById('farmerTabPrices').style.display = 'none';
+      document.getElementById('farmerTabLearning').style.display = 'none';
+
+      // Reset all buttons active state
+      document.getElementById('subNavMonitor').classList.remove('active');
+      document.getElementById('subNavDiagnosis').classList.remove('active');
+      document.getElementById('subNavPrices').classList.remove('active');
+      document.getElementById('subNavLearning').classList.remove('active');
+
+      // Display the selected tab and activate button
+      if (tabId === 'monitor') {
+        document.getElementById('farmerTabMonitor').style.display = 'block';
+        document.getElementById('subNavMonitor').classList.add('active');
+      } else if (tabId === 'diagnosis') {
+        document.getElementById('farmerTabDiagnosis').style.display = 'block';
+        document.getElementById('subNavDiagnosis').classList.add('active');
+      } else if (tabId === 'prices') {
+        document.getElementById('farmerTabPrices').style.display = 'block';
+        document.getElementById('subNavPrices').classList.add('active');
+      } else if (tabId === 'learning') {
+        document.getElementById('farmerTabLearning').style.display = 'block';
+        document.getElementById('subNavLearning').classList.add('active');
+      }
+    }
+
+    // ========================================
+    //  FIREBASE CONTROLS & LISTENERS
+    // ========================================
+    let isFirebaseInit = false;
+
+    function initializeFirebaseListeners() {
+      if (isFirebaseInit) return;
+      isFirebaseInit = true;
+
+      // Current sensor data listener
+      db.ref('/sensor/current').on('value', snap => {
+        const d = snap.val();
+        if (!d) return;
+
+        const temp = parseFloat(d.temperature).toFixed(1);
+        const hum = parseFloat(d.humidity).toFixed(1);
+        const alert = d.alert || 'normal';
+        const motor = d.motor || 'off';
+
+        // Update dashboard numeric values
+        document.getElementById('tempVal').textContent = temp;
+        document.getElementById('humVal').textContent = hum;
+
+        // Update Temperature progress bar
+        const tempPct = Math.min(100, Math.max(0, (parseFloat(temp) / 40) * 100));
+        const tempBar = document.getElementById('tempBar');
+        tempBar.style.width = tempPct + '%';
+        tempBar.style.backgroundColor = parseFloat(temp) > 28 ? 'var(--alert-red)' :
+                                       parseFloat(temp) < 20 ? 'var(--alert-blue)' : 'var(--leaf-green)';
+
+        // Update Humidity progress bar
+        const humPct = Math.min(100, Math.max(0, parseFloat(hum)));
+        const humBar = document.getElementById('humBar');
+        humBar.style.width = humPct + '%';
+        humBar.style.backgroundColor = parseFloat(hum) > 85 ? 'var(--alert-purple)' :
+                                      parseFloat(hum) < 65 ? 'var(--alert-red)' : 'var(--leaf-green)';
+
+        // Update status text descriptions
+        const tVal = parseFloat(temp);
+        const tStatus = document.getElementById('tempStatus');
+        if (tVal > 28) {
+          tStatus.innerHTML = '<span class="status-danger">⚠️ Critical Hot — Ventilation Activated</span>';
+        } else if (tVal < 20) {
+          tStatus.innerHTML = '<span class="status-warn">❄️ Cold Chamber — Heating Required</span>';
+        } else {
+          tStatus.innerHTML = '<span class="status-ok">✓ Ideal Chamber Temp</span>';
+        }
+
+        const hVal = parseFloat(hum);
+        const hStatus = document.getElementById('humStatus');
+        if (hVal > 85) {
+          hStatus.innerHTML = '<span class="status-danger">⚠️ Excess Wet — High Fungal Risk</span>';
+        } else if (hVal < 65) {
+          hStatus.innerHTML = '<span class="status-warn">🌵 Excess Dry — Add Bed Moisture</span>';
+        } else {
+          hStatus.innerHTML = '<span class="status-ok">✓ Excellent Humidity</span>';
+        }
+
+        // Update Motor Indicator
+        const motorVal = document.getElementById('motorVal');
+        const motorStatus = document.getElementById('motorStatus');
+        const isMotorOn = motor.includes('on') || motor === true || motor === 1;
+        
+        motorVal.textContent = isMotorOn ? 'RUNNING' : 'STANDBY';
+        motorVal.className = 'badge ' + (isMotorOn ? 'badge-normal' : 'badge-alert');
+        motorStatus.innerHTML = isMotorOn 
+          ? '<span class="status-ok">● Ventilator running actively</span>' 
+          : '<span style="color: var(--text-muted);">○ Ventilation standby</span>';
+
+        // Check if override input element needs syncing
+        const mToggle = document.getElementById('motorToggle');
+        if (mToggle) {
+          mToggle.checked = isMotorOn;
+        }
+
+        // Show/hide alert banners
+        updateAlertBanner(alert, temp, hum);
+
+        // Record history logs
+        logSensorTelemetry(temp, hum, alert);
+      });
+
+      // Total device warning count
+      db.ref('/status/alert_count').on('value', snap => {
+        const count = snap.val() || 0;
+        document.getElementById('alertCount').textContent = count;
+        if (count > 0) {
+          document.getElementById('lastAlertTime').textContent = new Date().toLocaleTimeString('en-IN');
+        }
+      });
+
+      // ESP32 Online status listener
+      db.ref('/status/device').on('value', snap => {
+        const online = snap.val() === 'online';
+        const dot = document.getElementById('statusDot');
+        const text = document.getElementById('statusText');
+        dot.className = 'status-dot ' + (online ? 'online' : 'offline');
+        text.textContent = online ? 'ESP32 Connected' : 'ESP32 Offline';
+      });
+    }
+
+    // Manual overrides
+    function toggleMotor(el) {
+      db.ref('/control/motor_override').set(el.checked);
+    }
+
+    function toggleBuzzer(el) {
+      db.ref('/control/buzzer_enabled').set(el.checked);
+    }
+
+    function toggleEmail(el) {
+      db.ref('/control/email_alerts').set(el.checked);
+    }
+
+    // Alert Banner Manager
+    function updateAlertBanner(type, temp, hum) {
+      const banner = document.getElementById('alertBanner');
+      const msg = document.getElementById('alertMsg');
+      const icon = document.getElementById('alertIcon');
+
+      banner.className = 'alert-banner';
+
+      if (type === 'high_temp') {
+        banner.classList.add('show', 'danger');
+        icon.textContent = '🔥';
+        msg.textContent = `High Temperature warning! Current: ${temp}°C. Automatic ventilation extraction is actively working to cool.`;
+      } else if (type === 'low_temp') {
+        banner.classList.add('show', 'warning');
+        icon.textContent = '❄️';
+        msg.textContent = `Low Temperature warning! Current: ${temp}°C. Keep chamber insulated to prevent worm growth stunts.`;
+      } else if (type === 'high_humidity') {
+        banner.classList.add('show', 'danger');
+        icon.textContent = '💧';
+        msg.textContent = `Extreme Chamber Humidity! Current: ${hum}%. High risk of white muscardine fungal outbreak!`;
+      } else if (type === 'low_humidity') {
+        banner.classList.add('show', 'warning');
+        icon.textContent = '🌵';
+        msg.textContent = `Low Humidity level: ${hum}%. Leaves are drying too fast. Mist chamber beds.`;
+      } else {
+        // Safe state
+        banner.classList.remove('show');
+      }
+    }
+
+    // Log telemetry list & redraw chart
+    function logSensorTelemetry(temp, hum, alert) {
+      const timeStr = new Date().toLocaleTimeString('en-IN', { hour12: false });
+      tempHistory.unshift({ temp, hum, alert, time: timeStr });
+      if (tempHistory.length > MAX_HISTORY) tempHistory.pop();
+
+      // Redraw history list
+      const tbody = document.getElementById('historyBody');
+      if (tempHistory.length > 0) {
+        tbody.innerHTML = tempHistory.slice(0, 8).map(r => {
+          const badgeClass = r.alert === 'normal' || !r.alert ? 'badge-normal' : 'badge-alert';
+          const alertText = r.alert === 'normal' || !r.alert ? 'Safe' : 'Alert';
+          return `
+            <tr>
+              <td>${r.time}</td>
+              <td><strong>${r.temp}°C</strong></td>
+              <td>${r.hum}%</td>
+              <td><span class="badge ${badgeClass}">${alertText}</span></td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // Redraw SVG line chart
+      drawTempChart();
+    }
+
+    // Dynamic Chart rendering
+    function drawTempChart() {
+      if (tempHistory.length < 2) return;
+
+      const data = [...tempHistory].reverse();
+      const n = data.length;
+      const W = 600, H = 180;
+      const PAD = { l: 40, r: 15, t: 20, b: 20 };
+      const MIN_T = 10, MAX_T = 40;
+
+      function getX(i) {
+        return PAD.l + (i / (n - 1)) * (W - PAD.l - PAD.r);
+      }
+      function getY(t) {
+        return H - PAD.b - ((parseFloat(t) - MIN_T) / (MAX_T - MIN_T)) * (H - PAD.t - PAD.b);
+      }
+
+      // Build points string
+      const points = data.map((r, i) => `${getX(i).toFixed(1)},${getY(r.temp).toFixed(1)}`).join(' ');
+      const fillPoints = `${getX(0).toFixed(1)},${H - PAD.b} ${points} ${getX(n - 1).toFixed(1)},${H - PAD.b}`;
+
+      document.getElementById('chartLine').setAttribute('points', points);
+      document.getElementById('chartFill').setAttribute('points', fillPoints);
+
+      // Render dots
+      const dotsGroup = document.getElementById('chartDots');
+      dotsGroup.innerHTML = data.map((r, i) => {
+        const cx = getX(i).toFixed(1);
+        const cy = getY(r.temp).toFixed(1);
+        const t = parseFloat(r.temp);
+        const color = t > 28 ? 'var(--alert-red)' : t < 20 ? 'var(--alert-blue)' : 'var(--leaf-green)';
+        return `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${color}" stroke="#0A0E1A" stroke-width="2"/>`;
+      }).join('');
+    }
+
+    // ========================================
+    //  SILK FARMING BATCHES
+    // ========================================
+    function handleNewBatch(e) {
+      e.preventDefault();
+      
+      const numSilkworms = document.getElementById('numSilkworm').value;
+      const cocoonType = document.getElementById('cocoonTypeSelect').value;
+      const hatch = document.getElementById('hatchDate').value;
+      const harvest = document.getElementById('harvestDate').value;
+
+      if (!currentUser || !currentUser.phone) {
+        alert("Session error. Please log in again.");
+        logout();
+        return;
+      }
+
+      const newBatch = {
+        id: "BT-" + Math.floor(1000 + Math.random() * 9000),
+        farmerPhone: currentUser.phone,
+        quantity: numSilkworms,
+        cocoonType: cocoonType,
+        hatchDate: hatch,
+        harvestDate: harvest,
+        status: "Rearing"
+      };
+
+      // Read current, append, write back
+      const allBatches = getGlobalBatches();
+      allBatches.push(newBatch);
+      setGlobalBatches(allBatches);
+
+      // Clear form inputs
+      document.getElementById('numSilkworm').value = "";
+      document.getElementById('hatchDate').value = "";
+      document.getElementById('harvestDate').value = "";
+
+      // Refresh list
+      loadFarmerBatches();
+      alert(`Batch ${newBatch.id} logged successfully! It is now visible to buyers.`);
+    }
+
+    function getGlobalBatches() {
+      const b = localStorage.getItem("reshme_mitra_batches");
+      return b ? JSON.parse(b) : [];
+    }
+
+    function setGlobalBatches(batchesArray) {
+      localStorage.setItem("reshme_mitra_batches", JSON.stringify(batchesArray));
+    }
+
+    function loadFarmerBatches() {
+      const all = getGlobalBatches();
+      // Filter for current farmer logged in
+      const farmerBatches = all.filter(b => b.farmerPhone === currentUser.phone);
+      
+      const tbody = document.getElementById('batchesTableBody');
+      if (farmerBatches.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">No batches logged yet. Fill out the form above to add one.</td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = farmerBatches.map(b => `
+        <tr>
+          <td><strong>${b.id}</strong></td>
+          <td>${b.quantity} DFLs</td>
+          <td><span style="color: var(--silk-gold); font-weight: 500;">${b.cocoonType}</span></td>
+          <td>${b.hatchDate}</td>
+          <td>${b.harvestDate}</td>
+          <td><span class="badge badge-normal">${b.status}</span></td>
+          <td>
+            <button class="btn btn-danger" style="padding: 4px 10px; font-size: 11px;" onclick="deleteBatch('${b.id}')">Remove</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function deleteBatch(batchId) {
+      if (confirm(`Are you sure you want to delete batch ${batchId}?`)) {
+        const all = getGlobalBatches();
+        const updated = all.filter(b => b.id !== batchId);
+        setGlobalBatches(updated);
+        loadFarmerBatches();
+      }
+    }
+
+    // ========================================
+    //  COCOON PRICES LOOKUP
+    // ========================================
+    function populateMarketRates() {
+      const tbody = document.getElementById('marketRatesBody');
+      tbody.innerHTML = marketRatesData.map(r => `
+        <tr>
+          <td><strong>${r.district}</strong></td>
+          <td>${r.taluk}</td>
+          <td style="color: var(--text-muted); font-size: 13px;">${r.type}</td>
+          <td style="color: var(--leaf-green); font-weight: 600;">${r.rate}</td>
+        </tr>
+      `).join('');
+    }
+
+    function filterMarketRates() {
+      const q = document.getElementById('marketSearch').value.toLowerCase();
+      const filtered = marketRatesData.filter(r => 
+        r.district.toLowerCase().includes(q) || 
+        r.taluk.toLowerCase().includes(q) || 
+        r.type.toLowerCase().includes(q)
+      );
+
+      const tbody = document.getElementById('marketRatesBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">No markets matching criteria</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => `
+        <tr>
+          <td><strong>${r.district}</strong></td>
+          <td>${r.taluk}</td>
+          <td style="color: var(--text-muted); font-size: 13px;">${r.type}</td>
+          <td style="color: var(--leaf-green); font-weight: 600;">${r.rate}</td>
+        </tr>
+      `).join('');
+    }
+
+    // ========================================
+    //  AI DISEASE DIAGNOSIS
+    // ========================================
+    function processDiseaseUpload(input) {
+      const file = input.files[0];
+      if (!file) return;
+
+      // Reset components
+      document.getElementById('resultPlaceholder').style.display = 'none';
+      document.getElementById('diagnosisResult').style.display = 'none';
+      document.getElementById('diagnosingStatus').style.display = 'block';
+
+      // Read image preview
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        document.getElementById('diseaseImagePreview').src = e.target.result;
+        document.getElementById('imagePreviewContainer').style.display = 'block';
+        document.getElementById('scannerOverlay').style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+
+      // Diagnostic processing simulator
+      let step = 0;
+      const steps = [
+        "Initializing scan networks...",
+        "Evaluating lesion pigmentation...",
+        "Computing pathogen morphology...",
+        "Formulating medicine prescriptions..."
+      ];
+      
+      const diagnosingStep = document.getElementById('diagnosingStep');
+      diagnosingStep.textContent = steps[0];
+
+      const interval = setInterval(() => {
+        if (step < steps.length) {
+          diagnosingStep.textContent = steps[step];
+          step++;
+        }
+      }, 700);
+
+      // Perform mock AI analysis
+      setTimeout(() => {
+        clearInterval(interval);
+        document.getElementById('diagnosingStatus').style.display = 'none';
+        document.getElementById('scannerOverlay').style.display = 'none';
+        
+        // Pick disease to display (read from simulator dropdown if specified, else pick random)
+        const chosenSim = document.getElementById('diseaseSimulator').value;
+        let diseaseKey = chosenSim;
+
+        if (diseaseKey === "random") {
+          const keys = Object.keys(diseaseDatabase);
+          diseaseKey = keys[Math.floor(Math.random() * keys.length)];
+        }
+
+        const diag = diseaseDatabase[diseaseKey];
+
+        // Populate details
+        document.getElementById('detectedDisease').textContent = diag.name;
+        document.getElementById('prescribedMedicine').textContent = diag.medicine;
+        document.getElementById('diseaseSymptoms').textContent = diag.symptoms;
+        document.getElementById('diseaseCure').textContent = diag.cure;
+
+        // Show results
+        document.getElementById('diagnosisResult').style.display = 'block';
+      }, 3000);
+    }
+
+    // ========================================
+    //  BUYER'S PORTAL MANAGEMENT
+    // ========================================
+    function loadBuyerView() {
+      // Load marketplace batches from all farmers
+      loadMarketplaceBatches();
+    }
+
+    function loadMarketplaceBatches() {
+      const all = getGlobalBatches();
+      const tbody = document.getElementById('marketplaceBody');
+
+      if (all.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">No cocoon batches currently offered. Check back shortly.</td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = all.map(b => `
+        <tr>
+          <td><span style="color: var(--silk-gold); font-weight: 600;">${b.cocoonType}</span></td>
+          <td><strong>${b.quantity} DFLs</strong></td>
+          <td>${b.harvestDate}</td>
+          <td>
+            <a href="tel:${b.farmerPhone}" style="color: var(--leaf-green); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+              📞 +91 ${b.farmerPhone}
+            </a>
+          </td>
+          <td>
+            <button class="btn btn-primary" style="padding: 4px 12px; font-size: 11px;" onclick="placeDealRequest('${b.id}', '${b.farmerPhone}')">Contact</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function filterMarketplace() {
+      const q = document.getElementById('marketplaceSearch').value.toLowerCase();
+      const all = getGlobalBatches();
+      
+      const filtered = all.filter(b => 
+        b.cocoonType.toLowerCase().includes(q) || 
+        b.harvestDate.toLowerCase().includes(q) ||
+        b.farmerPhone.toLowerCase().includes(q)
+      );
+
+      const tbody = document.getElementById('marketplaceBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">No matching batches found</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(b => `
+        <tr>
+          <td><span style="color: var(--silk-gold); font-weight: 600;">${b.cocoonType}</span></td>
+          <td><strong>${b.quantity} DFLs</strong></td>
+          <td>${b.harvestDate}</td>
+          <td>
+            <a href="tel:${b.farmerPhone}" style="color: var(--leaf-green); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+              📞 +91 ${b.farmerPhone}
+            </a>
+          </td>
+          <td>
+            <button class="btn btn-primary" style="padding: 4px 12px; font-size: 11px;" onclick="placeDealRequest('${b.id}', '${b.farmerPhone}')">Contact</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function placeDealRequest(batchId, phone) {
+      alert(`Procurement Request triggered for Batch ${batchId}!\nDialing Farmer: +91 ${phone}`);
+      window.location.href = "tel:" + phone;
+    }
+
+    // ========================================
+    //  LEARNING MODULES ACCORDION
+    // ========================================
+    function toggleAccordion(element) {
+      const isActive = element.classList.contains('active');
+      
+      // Close all items
+      document.querySelectorAll('.accordion-item').forEach(item => {
+        item.classList.remove('active');
+      });
+
+      // Toggle clicked item
+      if (!isActive) {
+        element.classList.add('active');
+      }
+    }
+
+    // ========================================
+    //  CLOCK UPDATE
+    // ========================================
+    function updateClocks() {
+      const now = new Date();
+      const timeString = now.toLocaleTimeString('en-IN', { hour12: false });
+      
+      const clockBadge = document.getElementById('clockBadge');
+      if (clockBadge) clockBadge.textContent = timeString;
+
+      const buyerClock = document.getElementById('buyerClock');
+      if (buyerClock) buyerClock.textContent = timeString;
+    }
+
+    // ========================================
+    //  BILINGUAL CHATBOT ENGINE (EN & KN)
+    // ========================================
+    const chatbotResponses = {
+      en: {
+        welcome: "Hello! I am **Reshme Mitra AI**, your Sericulture Assistant. 🐛\n\nHow can I help you today? Ask me about silkworm disease diagnoses like **Grasserie**, **Flacherie**, **Pebrine**, or **Muscardine**.",
+        placeholder: "Type a sericulture or disease question...",
+        send: "Send",
+        title: "Reshme Mitra AI Assistant",
+        status: "Online • Disease Diagnosis",
+        not_understood: "I'm sorry, I didn't fully catch that. Could you ask about silkworm diseases like *Grasserie*, *Flacherie*, *Pebrine*, or *Muscardine*? I can give you exact cures & medicine prescriptions.",
+        
+        grasserie: "🌾 **Grasserie Disease (Nuclear Polyhedrosis Virus)**\n\n**Symptoms:** Worm body segments swell like beads. Skin becomes extremely thin, fragile, and leaks a milky white fluid. Worms crawl restlessly to tray borders and hang upside down.\n\n**Medicine & Cure:** Dust **Sanitech** or **Ankush** dusting powder after bed cleaning. Sprinkle slaked lime powder weekly to keep trays dry. Isolate and burn infected larvae immediately.",
+        
+        flacherie: "🍂 **Flacherie Disease (Bacterial & Viral infection)**\n\n**Symptoms:** Silkworms become flaccid, soft, wrinkled, and cease feeding. Body darkens with spots. Larvae vomit digestive fluids with an acidic, foul smell.\n\n**Medicine & Cure:** Apply **Vijetha** bed disinfectant powder weekly. Maintain strict chamber temperature around 25°C. Avoid feeding wet or muddy mulberry leaves. Ensure strong air ventilation.",
+        
+        pebrine: "🔬 **Pebrine Disease (Nosema bombycis Protozoan Parasite)**\n\n**Symptoms:** Silkworms are uneven in size in the same tray. Black pepper-like spots cover the body. Larvae fail to spin and die inside the cocoon shell.\n\n**Medicine & Cure:** Disinfect rearing tools with **2% Formalin** or **Decol** spray. Purchase certified Disease-Free Layings (DFLs) from government grainages. Immediately destroy infected rearing trays.",
+        
+        muscardine: "❄️ **White Muscardine (Beauveria bassiana Fungus)**\n\n**Symptoms:** The body of the worm becomes hard, stiff, and mummified like chalk. A white powder of fungal mycelium covers the body after death.\n\n**Medicine & Cure:** Dust **Reshme Sanjeevini** or **Captan** fungicide powder. Ensure bedding is dry; maintain relative humidity below 70% in late-age stages. Ventilate well."
+      },
+      kn: {
+        welcome: "ನಮಸ್ಕಾರ! ನಾನು **ರೇಷ್ಮೆ ಮಿತ್ರ ಎಐ** ಸಹಾಯಕಿ. 🐛\n\nಇಂದು ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ? ರೇಷ್ಮೆ ಹುಳುಗಳಿಗೆ ಬರುವ **ಗ್ರಾಸ್ಸೇರಿ (ಹಾಲಿನ ರೋಗ)**, **ಫ್ಲಾಚೆರಿ (ಮೃದು ರೋಗ)**, **ಪೆಬ್ರಿನ್ (ಚುಕ್ಕೆ ರೋಗ)** ಅಥವಾ **ಮಸ್ಕಾರ್ಡೈನ್ (ಸುಣ್ಣದ ಕಟ್ಟು)** ರೋಗದ ಬಗ್ಗೆ ಕೇಳಿ.",
+        placeholder: "ರೋಗ ಪತ್ತೆ ಅಥವಾ ರೇಷ್ಮೆ ಕೃಷಿ ಬಗ್ಗೆ ಪ್ರಶ್ನೆ ಕೇಳಿ...",
+        send: "ಕಳುಹಿಸಿ",
+        title: "ರೇಷ್ಮೆ ಮಿತ್ರ ಸಹಾಯಕಿ",
+        status: "ಆನ್‌ಲೈನ್ • ರೋಗ ತಪಾಸಣೆ",
+        not_understood: "ಕ್ಷಮಿಸಿ, ನಿಮ್ಮ ಪ್ರಶ್ನೆ ನನಗೆ ಅರ್ಥವಾಗಲಿಲ್ಲ. ರೇಷ್ಮೆ ಹುಳುಗಳ ರೋಗಗಳಾದ *ಗ್ರಾಸ್ಸೇರಿ*, *ಫ್ಲಾಚೆರಿ*, *ಪೆಬ್ರಿನ್*, ಅಥವಾ *ಮಸ್ಕಾರ್ಡೈನ್* ಬಗ್ಗೆ ಕೇಳಿ. ನಾನು ಸೂಕ್ತ ಔಷಧಿ ಮತ್ತು ಚಿಕಿತ್ಸೆ ತಿಳಿಸುತ್ತೇನೆ.",
+        
+        grasserie: "🌾 **ಗ್ರಾಸ್ಸೇರಿ ರೋಗ (ಹಾಲಿನ ರೋಗ)**\n\n**ರೋಗ ಲಕ್ಷಣಗಳು:** ರೇಷ್ಮೆ ಹುಳುಗಳ ಶರೀರದ ಖಂಡಗಳು ಮಣಿಗಳಂತೆ ಉಬ್ಬುತ್ತವೆ. ಚರ್ಮವು ತೆಳುವಾಗಿ ಬಿಳಿ ಹಾಲಿನಂತಹ ದ್ರವ ಸೋರುತ್ತದೆ. ಹುಳುಗಳು ತಟ್ಟೆಯ ಅಂಚುಗಳಿಗೆ ತೆವಳಿ ತಲೆಕೆಳಗಾಗಿ ನೇತಾಡುತ್ತವೆ.\n\n**ಔಷಧಿ ಮತ್ತು ಚಿಕಿತ್ಸೆ:** ಹಾಸಿಗೆ ಸ್ವಚ್ಛಗೊಳಿಸಿದ ನಂತರ **ಸ್ಯಾನಿಟೆಕ್ (Sanitech)** ಅಥವಾ **ಅಂಕುಶ್ (Ankush)** ಪುಡಿಯನ್ನು ಧೂಳೀಕರಿಸಿ. ತೇವಾಂಶ ಹೀರಿಕೊಳ್ಳಲು ಸುಣ್ಣದ ಪುಡಿಯನ್ನು ಪ್ರತಿವಾರ ಬಳಸಿ.",
+        
+        flacherie: "🍂 **ಫ್ಲಾಚೆರಿ ರೋಗ (ಮೃದು ರೋಗ / ಚಪ್ಪೆ ರೋಗ)**\n\n**ರೋಗ ಲಕ್ಷಣಗಳು:** ಹುಳುಗಳು ಮೆತ್ತಗಾಗಿ, ಜೋತುಬೀಳುತ್ತವೆ. ಆಹಾರ ತಿನ್ನುವುದನ್ನು ನಿಲ್ಲಿಸುತ್ತವೆ. ಶರೀರದ ಮೇಲೆ ಕಪ್ಪು ಕಲೆಗಳು ಕಾಣಿಸಿಕೊಂಡು, ಹುಳುಗಳು ಆಮ್ಲೀಯ ವಾಸನೆಯುಳ್ಳ ದ್ರವವನ್ನು ವಾಂತಿ ಮಾಡುತ್ತವೆ.\n\n**ಔಷಧಿ ಮತ್ತು ಚಿಕಿತ್ಸೆ:** ತಟ್ಟೆಗಳ ಮೇಲೆ **ವಿಜೇತ (Vijetha)** ಸೋಂಕುನಿವಾರಕ ಪುಡಿಯನ್ನು ಬಳಸಿ. ಕೋಣೆಯ ತಾಪಮಾನ ೨೫°C ನಷ್ಟಿರಿಸಿ. ಹಸಿ ಅಥವಾ ಮಣ್ಣು ತಗುಲಿದ ಹಿಪ್ಪುನೇರಳೆ ಎಲೆಗಳನ್ನು ನೀಡಬೇಡಿ.",
+        
+        pebrine: "🔬 **ಪೆಬ್ರಿನ್ ರೋಗ (ಚುಕ್ಕೆ ರೋಗ)**\n\n**ರೋಗ ಲಕ್ಷಣಗಳು:** ಒಂದೇ ತಟ್ಟೆಯ ಹುಳುಗಳು ಅಸಮಾನ ಗಾತ್ರದಲ್ಲಿರುತ್ತವೆ. ಶರೀರದ ಮೇಲೆ ಕಪ್ಪು ಮೆಣಸಿನಂತಹ ಕಲೆಗಳು ಮೂಡುತ್ತವೆ. ಹುಳುಗಳು ಗೂಡು ಕಟ್ಟಲು ವಿಫಲವಾಗಿ ಸಾಯುತ್ತವೆ.\n\n**ಔಷಧಿ ಮತ್ತು ಚಿಕಿತ್ಸೆ:** ಹುಳು ಸಾಕಾಣಿಕೆ ಮನೆಯನ್ನು ಶೇ. ೨ ರಷ್ಟು ಫಾರ್ಮಾಲಿನ್ ಅಥವಾ **ಡೆಕೋಲ್ (Decol)** ಸೋಂಕುನಿವಾರಕದಿಂದ ತೊಳೆಯಿರಿ. ನಂಬಿಕಸ್ಥ ಸರ್ಕಾರಿ ಕೇಂದ್ರಗಳಿಂದ ಸೋಂಕುರಹಿತ ಮೊಟ್ಟೆಗಳನ್ನು (DFLs) ತಂದು ಸಾಕಿ.",
+        
+        muscardine: "❄️ **ಮಸ್ಕಾರ್ಡೈನ್ ರೋಗ (ಸುಣ್ಣದ ಕಟ್ಟು ರೋಗ)**\n\n**ರೋಗ ಲಕ್ಷಣಗಳು:** ಹುಳುಗಳು ಒಣಗಿ ಕಲ್ಲಿನಂತೆ ಗಟ್ಟಿಯಾಗುತ್ತವೆ. ಸತ್ತ ನಂತರ ಮೃತದೇಹದ ಮೇಲೆ ಸುಣ್ಣ ಬಳಿದಂತೆ ಸಂಪೂರ್ಣ ಬಿಳಿ ಶಿಲೀಂಧ್ರ ಪುಡಿ ಬೆಳೆಯುತ್ತದೆ.\n\n**ಔಷಧಿ ಮತ್ತು ಚಿಕಿತ್ಸೆ:** ಹಾಸಿಗೆಯ ಮೇಲೆ **ರೇಷ್ಮೆ ಸಂಜೀವಿನಿ (Reshme Sanjeevini)** ಸೋಂಕುನಿವಾರಕ ಪುಡಿಯನ್ನು ಸಿಂಪಡಿಸಿ. ಕೊನೆಯ ಹಂತಗಳಲ್ಲಿ ಕೋಣೆಯ ಆರ್ದ್ರತೆಯನ್ನು ಶೇ. ೭೦ ಕ್ಕಿಂತ ಕಡಿಮೆ ಇರಿಸಿ."
+      }
+    };
+
+    function toggleChatbot() {
+      const chatWin = document.getElementById('chatbotWindow');
+      isChatOpen = !isChatOpen;
+      chatWin.style.display = isChatOpen ? 'flex' : 'none';
+      if (isChatOpen) {
+        document.getElementById('chatInput').focus();
+        scrollChatToBottom();
+      }
+    }
+
+    function toggleChatLanguage() {
+      chatLang = chatLang === 'en' ? 'kn' : 'en';
+      
+      // Update UI texts
+      document.getElementById('chatLangBtn').textContent = chatLang === 'en' ? '🌐 EN | ಕನ್ನಡ' : '🌐 ಕನ್ನಡ | EN';
+      document.getElementById('botTitle').textContent = chatbotResponses[chatLang].title;
+      document.getElementById('botStatus').textContent = chatbotResponses[chatLang].status;
+      document.getElementById('chatInput').placeholder = chatbotResponses[chatLang].placeholder;
+      document.getElementById('chatSendBtn').textContent = chatbotResponses[chatLang].send;
+
+      // Add translation alert in message box
+      const msgContainer = document.getElementById('chatMessages');
+      const langAlert = document.createElement('div');
+      langAlert.className = 'chat-bubble bot';
+      langAlert.style.fontSize = '12px';
+      langAlert.style.background = 'rgba(243, 192, 107, 0.08)';
+      langAlert.style.borderColor = 'rgba(243, 192, 107, 0.2)';
+      
+      if (chatLang === 'en') {
+        langAlert.innerHTML = "📝 Switched to **English**. Ask me about silkworm disease treatments.";
+      } else {
+        langAlert.innerHTML = "📝 ಭಾಷೆಯನ್ನು **ಕನ್ನಡಕ್ಕೆ** ಬದಲಾಯಿಸಲಾಗಿದೆ. ರೇಷ್ಮೆ ರೋಗ ಚಿಕಿತ್ಸೆಗಳ ಬಗ್ಗೆ ಕೇಳಿ.";
+      }
+      
+      msgContainer.appendChild(langAlert);
+      scrollChatToBottom();
+    }
+
+    function resetChatbotHistory() {
+      const msgContainer = document.getElementById('chatMessages');
+      msgContainer.innerHTML = `
+        <div class="chat-bubble bot">
+          ${chatbotResponses[chatLang].welcome.replace(/\n/g, '<br>')}
+        </div>
+      `;
+    }
+
+    function sendChatMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const queryText = input.value.trim();
+      if (!queryText) return;
+
+      // Append User message
+      appendChatBubble(queryText, 'user');
+      input.value = "";
+
+      // Append Typing Indicator
+      const typingId = appendTypingIndicator();
+      scrollChatToBottom();
+
+      // Simulate Bot processing delay
+      setTimeout(() => {
+        // Remove typing indicator
+        const indicator = document.getElementById(typingId);
+        if (indicator) indicator.remove();
+
+        // Process message responses
+        const botReply = evaluateBotResponse(queryText);
+        appendChatBubble(botReply, 'bot');
+        scrollChatToBottom();
+      }, 1200);
+    }
+
+    function appendChatBubble(text, sender) {
+      const container = document.getElementById('chatMessages');
+      const bubble = document.createElement('div');
+      bubble.className = `chat-bubble ${sender}`;
+      // Basic markdown parser for bold styling in chatbot responses
+      const formattedText = text
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>')
+        .replace(/\n/g, '<br>');
+        
+      bubble.innerHTML = formattedText;
+      container.appendChild(bubble);
+    }
+
+    function appendTypingIndicator() {
+      const container = document.getElementById('chatMessages');
+      const indicator = document.createElement('div');
+      const id = "typing-" + Date.now();
+      indicator.className = 'typing-indicator';
+      indicator.id = id;
+      indicator.innerHTML = `
+        <div class="dot-pulse"></div>
+        <div class="dot-pulse"></div>
+        <div class="dot-pulse"></div>
+      `;
+      container.appendChild(indicator);
+      return id;
+    }
+
+    function scrollChatToBottom() {
+      const msgContainer = document.getElementById('chatMessages');
+      msgContainer.scrollTop = msgContainer.scrollHeight;
+    }
+
+    function evaluateBotResponse(query) {
+      const q = query.toLowerCase();
+      const r = chatbotResponses[chatLang];
+
+      // Grasserie matches
+      if (
+        q.includes("grasserie") || 
+        q.includes("milk") || 
+        q.includes("milky") || 
+        q.includes("swollen") || 
+        q.includes("segment") ||
+        q.includes("ಗ್ರಾಸ್ಸೇರಿ") || 
+        q.includes("ಹಾಲು") || 
+        q.includes("ಹಾಲಿನ") || 
+        q.includes("ಗ್ರಾಸೇರಿ")
+      ) {
+        return r.grasserie;
+      }
+
+      // Flacherie matches
+      if (
+        q.includes("flacherie") || 
+        q.includes("flaccid") || 
+        q.includes("soft") || 
+        q.includes("vomit") || 
+        q.includes("acidic") ||
+        q.includes("ಫ್ಲಾಚೆರಿ") || 
+        q.includes("ಮೃದು") || 
+        q.includes("ಮೆತ್ತಗೆ") || 
+        q.includes("ಫ್ಲಾಚೇರಿ")
+      ) {
+        return r.flacherie;
+      }
+
+      // Pebrine matches
+      if (
+        q.includes("pebrine") || 
+        q.includes("pepper") || 
+        q.includes("black spot") || 
+        q.includes("black spots") || 
+        q.includes("dfl") ||
+        q.includes("ಪೆಬ್ರಿನ್") || 
+        q.includes("ಚುಕ್ಕೆ") || 
+        q.includes("ಕಪ್ಪು ಚುಕ್ಕೆ")
+      ) {
+        return r.pebrine;
+      }
+
+      // Muscardine matches
+      if (
+        q.includes("muscardine") || 
+        q.includes("fungus") || 
+        q.includes("fungal") || 
+        q.includes("chalky") || 
+        q.includes("mummified") || 
+        q.includes("white powder") ||
+        q.includes("ಮಸ್ಕಾರ್ಡೈನ್") || 
+        q.includes("ಸುಣ್ಣದ") || 
+        q.includes("ಸುಣ್ಣದ ಕಟ್ಟು") || 
+        q.includes("ಶಿಲೀಂಧ್ರ")
+      ) {
+        return r.muscardine;
+      }
+
+      // Help / Medicine matches
+      if (
+        q.includes("medicine") || 
+        q.includes("cure") || 
+        q.includes("treatment") || 
+        q.includes("remedy") || 
+        q.includes("prevent") ||
+        q.includes("ಔಷಧಿ") || 
+        q.includes("ಮದ್ದು") || 
+        q.includes("ಚಿಕಿತ್ಸೆ") || 
+        q.includes("ಪರಿಹಾರ")
+      ) {
+        if (chatLang === 'en') {
+          return "Silkworm disease medicines include:\n- **Sanitech / Ankush** (Grasserie)\n- **Vijetha Dusting Powder** (Flacherie)\n- **Decol Spray / Formalin** (Pebrine)\n- **Reshme Sanjeevini** (White Muscardine)\n\nWhich disease symptoms are you seeing?";
+        } else {
+          return "ರೇಷ್ಮೆ ಹುಳು ರೋಗಗಳ ಔಷಧಿಗಳು:\n- **ಸ್ಯಾನಿಟೆಕ್ / ಅಂಕುಶ್** (ಗ್ರಾಸ್ಸೇರಿ ಹಾಲಿನ ರೋಗಕ್ಕೆ)\n- **ವಿಜೇತ ಸೋಂಕುನಿವಾರಕ** (ಫ್ಲಾಚೆರಿ ಮೃದು ರೋಗಕ್ಕೆ)\n- **ಡೆಕೋಲ್ ಸಿಂಪಡಣೆ / ಫಾರ್ಮಾಲಿನ್** (ಪೆಬ್ರಿನ್ ಚುಕ್ಕೆ ರೋಗಕ್ಕೆ)\n- **ರೇಷ್ಮೆ ಸಂಜೀವಿನಿ** (ಮಸ್ಕಾರ್ಡೈನ್ ಸುಣ್ಣದ ಕಟ್ಟು ರೋಗಕ್ಕೆ)\n\nನಿಮ್ಮ ತಟ್ಟೆಯಲ್ಲಿ ಯಾವ ರೋಗದ ಲಕ್ಷಣಗಳು ಕಾಣುತ್ತಿವೆ?";
+        }
+      }
+
+      // Temperature / Humidity advice
+      if (
+        q.includes("temp") || 
+        q.includes("temperature") || 
+        q.includes("humid") || 
+        q.includes("humidity") || 
+        q.includes("climate") ||
+        q.includes("ತಾಪಮಾನ") || 
+        q.includes("ತೇವಾಂಶ") || 
+        q.includes("ಹವಾಮಾನ")
+      ) {
+        if (chatLang === 'en') {
+          return "Optimal rearing parameters:\n- **Ideal Temperature:** 20°C - 28°C\n- **Ideal Humidity:** 65% - 85%\nUse exhaust fans for high humidity and mist sprayers for low humidity.";
+        } else {
+          return "ರೇಷ್ಮೆ ಕೋಣೆಯ ಸೂಕ್ತ ವಾತಾವರಣ:\n- **ಸೂಕ್ತ ತಾಪಮಾನ:** ೨೦°C - ೨೮°C\n- **ಸೂಕ್ತ ತೇವಾಂಶ:** ಶೇ. ೬೫ - ೮೫\nತೇವಾಂಶ ಹೆಚ್ಚಿದ್ದಾಗ ಎಕ್ಸಾಸ್ಟ್ ಫ್ಯಾನ್ ಬಳಸಿ, ಕಡಿಮೆ ಇದ್ದಾಗ ನೀರಿನ ಸ್ಪ್ರೇ ಬಳಸಿ.";
+        }
+      }
+
+      return r.not_understood;
+    }
+  </script>
+
+</body>
+
+</html>
